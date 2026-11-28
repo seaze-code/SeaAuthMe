@@ -1,0 +1,6 @@
+name: ${project.name}
+main: fr.xephi.authme.bungee.AuthMeBungeePlugin
+version: ${project.version}
+author: AuthMeTeam, sea
+softDepends:
+  - packetevents
