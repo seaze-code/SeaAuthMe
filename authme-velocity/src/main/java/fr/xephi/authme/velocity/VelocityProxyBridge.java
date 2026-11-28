@@ -546,13 +546,17 @@ final class VelocityProxyBridge {
     }
 
     private void recordPreLoginCommandSpam(Player player) {
+        UUID playerId = player.getUniqueId();
+        if (playerId == null) {
+            return;
+        }
         long now = System.currentTimeMillis();
-        long[] state = preLoginCommandFlood.computeIfAbsent(player.getUniqueId(), k -> new long[]{now, 0L});
+        long[] state = preLoginCommandFlood.computeIfAbsent(playerId, k -> new long[]{now, 0L});
         if (now - state[0] > 5_000L) {
             state[0] = now;
             state[1] = 1L;
         } else if (++state[1] >= 8L) {
-            preLoginCommandFlood.remove(player.getUniqueId());
+            preLoginCommandFlood.remove(playerId);
             logger.warn("[SeaAuthMe Security] Disconnecting {} for pre-login command flood", player.getUsername());
             player.disconnect(Component.text("Too many commands before login.", NamedTextColor.RED));
         }
@@ -601,7 +605,10 @@ final class VelocityProxyBridge {
             logger.debug("Clearing auth state for {} (player disconnected)", normalizedName);
         }
         authenticationStore.clear(event.getPlayer());
-        preLoginCommandFlood.remove(event.getPlayer().getUniqueId());
+        UUID disconnectId = event.getPlayer().getUniqueId();
+        if (disconnectId != null) {
+            preLoginCommandFlood.remove(disconnectId);
+        }
         premiumVerificationManager.clearVerifiedPremium(normalizedName);
     }
 

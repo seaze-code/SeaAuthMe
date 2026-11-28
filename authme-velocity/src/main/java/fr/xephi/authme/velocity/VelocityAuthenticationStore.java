@@ -19,11 +19,11 @@ final class VelocityAuthenticationStore {
     }
 
     boolean isAuthenticated(Player player) {
-        return isAuthenticated(player.getUsername());
+        return player != null && isAuthenticated(player.getUsername());
     }
 
     boolean isAuthenticated(String playerName) {
-        return authenticatedPlayers.contains(normalizeName(playerName));
+        return playerName != null && authenticatedPlayers.contains(normalizeName(playerName));
     }
 
     void clear(Player player) {

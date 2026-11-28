@@ -417,13 +417,17 @@ public final class BungeeProxyBridge implements Listener {
     }
 
     private void recordPreLoginCommandSpam(ProxiedPlayer player) {
+        UUID playerId = player.getUniqueId();
+        if (playerId == null) {
+            return;
+        }
         long now = System.currentTimeMillis();
-        long[] state = preLoginCommandFlood.computeIfAbsent(player.getUniqueId(), k -> new long[]{now, 0L});
+        long[] state = preLoginCommandFlood.computeIfAbsent(playerId, k -> new long[]{now, 0L});
         if (now - state[0] > 5_000L) {
             state[0] = now;
             state[1] = 1L;
         } else if (++state[1] >= 8L) {
-            preLoginCommandFlood.remove(player.getUniqueId());
+            preLoginCommandFlood.remove(playerId);
             logger.warning("[SeaAuthMe Security] Disconnecting " + player.getName() + " for pre-login command flood");
             TextComponent kick = new TextComponent("Too many commands before login.");
             kick.setColor(ChatColor.RED);
@@ -488,7 +492,10 @@ public final class BungeeProxyBridge implements Listener {
         }
         cancelPendingLogin(normalizedName);
         authenticationStore.clear(event.getPlayer());
-        preLoginCommandFlood.remove(event.getPlayer().getUniqueId());
+        UUID disconnectId = event.getPlayer().getUniqueId();
+        if (disconnectId != null) {
+            preLoginCommandFlood.remove(disconnectId);
+        }
         premiumVerificationManager.clearVerifiedPremium(normalizedName);
     }
 

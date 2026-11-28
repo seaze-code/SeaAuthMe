@@ -13,6 +13,20 @@ Only modern servers and proxies are included — `authme-spigot-legacy` and `aut
 - **Velocity** (`SeaAuthMeVelocity`)
 - **BungeeCord / Waterfall** (`SeaAuthMeBungee`)
 
+## Requirements & Dependencies
+
+### Required
+- **Java 21+** (Java 25 supported)
+- One of the supported platforms above (no extra plugins required for standard login/register)
+
+### Optional Plugins (Soft-Depends)
+- **PacketEvents (`2.14.0+`)** — optional; enables packet-level tab-complete blocking and proxy premium handshake verification
+- **LuckPerms** or **Vault** — optional; needed only if you use unlogged/logged-in permission group switching
+- **PlaceholderAPI** — optional; exposes AuthMe placeholders
+
+### Bundled Inside the JAR (No Install Needed)
+HikariCP `7.1.0`, SQLite `3.54.1.0`, MySQL `9.7.0`, MariaDB `3.5.10`, PostgreSQL `42.7.15`, BouncyCastle `1.87`, GeoIP2 `5.3.0`, GoogleAuth `1.5.0`.
+
 ## What's Changed
 
 ### Security & Bug Fixes
