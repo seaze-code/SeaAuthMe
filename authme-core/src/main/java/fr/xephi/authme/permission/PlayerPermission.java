@@ -98,7 +98,12 @@ public enum PlayerPermission implements PermissionNode {
     /**
      * Permission to disable premium mode.
      */
-    USE_FREEMIUM("authme.player.freemium");
+    USE_FREEMIUM("authme.player.freemium"),
+
+    /**
+     * Permission to view or clear own recent login history.
+     */
+    LOGIN_HISTORY("authme.player.loginhistory");
 
     /**
      * The permission node.

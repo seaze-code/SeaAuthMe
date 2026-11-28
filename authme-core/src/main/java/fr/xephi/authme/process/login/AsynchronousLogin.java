@@ -28,6 +28,7 @@ import fr.xephi.authme.service.BukkitService;
 import fr.xephi.authme.service.CommonService;
 import fr.xephi.authme.service.DialogStateService;
 import fr.xephi.authme.service.DialogWindowService;
+import fr.xephi.authme.service.LoginHistoryService;
 import fr.xephi.authme.service.SessionService;
 import fr.xephi.authme.service.bungeecord.BungeeSender;
 import fr.xephi.authme.service.bungeecord.MessageType;
@@ -100,6 +101,9 @@ public class AsynchronousLogin implements AsynchronousProcess {
     @Inject
     private DialogStateService dialogStateService;
 
+    @Inject
+    private LoginHistoryService loginHistoryService;
+
     private final LoginRateLimiter loginRateLimiter = new LoginRateLimiter();
 
     AsynchronousLogin() {
@@ -121,6 +125,16 @@ public class AsynchronousLogin implements AsynchronousProcess {
         PlayerAuth auth = getPlayerAuth(player);
         if (auth != null && checkPlayerInfo(player, auth, password)) {
             loginRateLimiter.recordSuccess(rateKey);
+            String previousIp = loginHistoryService.recordSuccess(player);
+            if (previousIp != null) {
+                bukkitService.scheduleSyncTaskFromOptionallyAsyncTask(player, () -> {
+                    if (player.isOnline()) {
+                        player.sendMessage(org.bukkit.ChatColor.YELLOW
+                            + "[SeaAuthMe] New login IP detected (last: " + previousIp
+                            + "). Type /lh to check your login history.");
+                    }
+                });
+            }
             if (auth.getTotpKey() != null) {
                 LimboPlayer limbo = limboService.getLimboPlayer(player);
                 if (limbo == null) {
@@ -136,6 +150,7 @@ public class AsynchronousLogin implements AsynchronousProcess {
             }
         } else if (auth != null) {
             loginRateLimiter.recordFailure(rateKey);
+            loginHistoryService.recordFailure(player.getName(), PlayerUtils.getPlayerIp(player));
         }
     }
 

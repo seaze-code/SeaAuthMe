@@ -40,6 +40,7 @@ import fr.xephi.authme.command.executable.email.EmailSetPasswordCommand;
 import fr.xephi.authme.command.executable.email.ProcessCodeCommand;
 import fr.xephi.authme.command.executable.email.RecoverEmailCommand;
 import fr.xephi.authme.command.executable.email.ShowEmailCommand;
+import fr.xephi.authme.command.executable.history.LoginHistoryCommand;
 import fr.xephi.authme.command.executable.login.LoginCommand;
 import fr.xephi.authme.command.executable.logout.LogoutCommand;
 import fr.xephi.authme.command.executable.register.RegisterCommand;
@@ -194,9 +195,20 @@ public class CommandInitializer {
             .executableCommand(FreemiumCommand.class)
             .register();
 
+        // Register the /loginhistory (/lh) command
+        CommandDescription loginHistoryBase = CommandDescription.builder()
+            .parent(null)
+            .labels("loginhistory", "lh", "lastlogins")
+            .description("View recent login history")
+            .detailedDescription("Shows your last 10 logins and failed attempts, or clears them with '/lh clear'.")
+            .withArgument("action", "Optional: 'clear'", OPTIONAL)
+            .permission(PlayerPermission.LOGIN_HISTORY)
+            .executableCommand(LoginHistoryCommand.class)
+            .register();
+
         List<CommandDescription> baseCommands = ImmutableList.of(authMeBase, emailBase, loginBase, logoutBase,
             registerBase, unregisterBase, changePasswordBase, totpBase, captchaBase, verificationBase,
-            premiumBase, freemiumBase);
+            premiumBase, freemiumBase, loginHistoryBase);
 
         setHelpOnAllBases(baseCommands);
         commands = baseCommands;
