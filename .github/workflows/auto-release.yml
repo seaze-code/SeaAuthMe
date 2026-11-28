@@ -52,13 +52,16 @@ jobs:
           TAG="${{ steps.ver.outputs.tag }}"
           VER="${{ steps.ver.outputs.version }}"
           COMMIT_MSG=$(git log -1 --pretty=%B)
+          {
+            echo "Automated release ${TAG}."
+            echo ""
+            echo "**Latest change:**"
+            echo "${COMMIT_MSG}"
+          } > release-notes.txt
           gh release create "$TAG" \
             "authme-paper/target/SeaAuthMe-${VER}-Paper.jar" \
             "authme-folia/target/SeaAuthMe-${VER}-Folia.jar" \
             "authme-velocity/target/SeaAuthMe-${VER}-Velocity.jar" \
             "authme-bungee/target/SeaAuthMe-${VER}-Bungee.jar" \
             --title "SeaAuthMe ${TAG}" \
-            --notes "Automated release ${TAG}.
-
-**Latest change:**
-${COMMIT_MSG}"
+            --notes-file release-notes.txt
