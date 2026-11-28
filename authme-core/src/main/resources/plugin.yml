@@ -80,6 +80,12 @@ commands:
   freemium:
     description: Disable premium mode
     usage: /freemium
+  loginhistory:
+    description: View recent login history
+    usage: /loginhistory [clear]
+    aliases:
+    - lh
+    - lastlogins
 permissions:
   authme.admin.*:
     description: Gives access to all admin commands
@@ -282,6 +288,7 @@ permissions:
       authme.player.email.see: true
       authme.player.freemium: true
       authme.player.login: true
+      authme.player.loginhistory: true
       authme.player.logout: true
       authme.player.premium: true
       authme.player.protection.quickcommandsprotection: true
@@ -357,6 +364,9 @@ permissions:
     default: true
   authme.player.unregister:
     description: Command permission to unregister.
+    default: true
+  authme.player.loginhistory:
+    description: Permission to view or clear own recent login history.
     default: true
   authme.vip:
     description: When the server is full and someone with this permission joins the

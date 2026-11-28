@@ -125,7 +125,7 @@ public class AsynchronousLogin implements AsynchronousProcess {
         PlayerAuth auth = getPlayerAuth(player);
         if (auth != null && checkPlayerInfo(player, auth, password)) {
             loginRateLimiter.recordSuccess(rateKey);
-            String previousIp = loginHistoryService.recordSuccess(player);
+            String previousIp = loginHistoryService != null ? loginHistoryService.recordSuccess(player) : null;
             if (previousIp != null) {
                 bukkitService.scheduleSyncTaskFromOptionallyAsyncTask(player, () -> {
                     if (player.isOnline()) {
@@ -150,7 +150,9 @@ public class AsynchronousLogin implements AsynchronousProcess {
             }
         } else if (auth != null) {
             loginRateLimiter.recordFailure(rateKey);
-            loginHistoryService.recordFailure(player.getName(), PlayerUtils.getPlayerIp(player));
+            if (loginHistoryService != null) {
+                loginHistoryService.recordFailure(player.getName(), PlayerUtils.getPlayerIp(player));
+            }
         }
     }
 

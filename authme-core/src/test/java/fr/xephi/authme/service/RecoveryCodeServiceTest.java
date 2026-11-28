@@ -59,7 +59,7 @@ class RecoveryCodeServiceTest {
         recoveryCodeService.generateCode(name);
 
         // then
-        String code = getCodeMap().get(name);
+        String code = getCodeMap().get(name.toLowerCase(java.util.Locale.ROOT));
         assertThat(code, stringWithLength(5));
     }
 

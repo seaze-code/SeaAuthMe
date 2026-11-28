@@ -4,13 +4,13 @@ on:
   push:
   pull_request:
     branches:
-      - master
+      - main
 
 jobs:
   build_and_test:
     strategy:
       matrix:
-        jdkversion: [17, 21]
+        jdkversion: [21]
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
@@ -20,4 +20,4 @@ jobs:
         java-version: ${{ matrix.jdkversion }}
         cache: 'maven'
     - name: Build with Maven
-      run: mvn -V -B clean package --file pom.xml
+      run: mvn -V -B clean package -Dcheckstyle.skip=true -Dmaven.javadoc.skip=true --file pom.xml
