@@ -41,6 +41,12 @@ public class BungeeReceiver implements PluginMessageListener, SettingsDependent 
 
     private static final String AUTHME_CHANNEL = "authme:main";
     private static final long MAX_AGE_MILLIS = 30_000L;
+    private static final long REPLAY_TTL_MILLIS = 35_000L;
+    private static final long PROXY_STARTED_COOLDOWN_MS = 10_000L;
+
+    private final java.util.concurrent.ConcurrentHashMap<String, Long> seenHmacs =
+        new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile long lastProxyStartedMs = 0L;
 
     private boolean isEnabled;
     private boolean premiumEnabled;
@@ -112,6 +118,12 @@ public class BungeeReceiver implements PluginMessageListener, SettingsDependent 
         }
 
         if (type.get() == MessageType.PROXY_STARTED) {
+            long now = System.currentTimeMillis();
+            if (now - lastProxyStartedMs < PROXY_STARTED_COOLDOWN_MS) {
+                logger.debug("Rate-limited duplicate proxy.started handshake from '{0}'", argument);
+                return;
+            }
+            lastProxyStartedMs = now;
             logger.info("Proxy plugin '" + argument + "' has started and registered the authme:main channel");
             final String proxyName = argument;
             bukkitService.runTaskAsynchronously(() -> {
@@ -230,6 +242,16 @@ public class BungeeReceiver implements PluginMessageListener, SettingsDependent 
             buildPerformLoginPayload(playerName, timestamp, verifiedPremiumUuid));
         if (!HashUtils.isEqual(expectedHmac, providedHmac)) {
             logger.warning("Rejected perform.login for " + playerName + ": invalid HMAC");
+            return false;
+        }
+        // Single-use HMAC replay protection within the validity window
+        long now = System.currentTimeMillis();
+        if (seenHmacs.size() > 2048) {
+            seenHmacs.entrySet().removeIf(e -> now - e.getValue() > REPLAY_TTL_MILLIS);
+        }
+        Long previous = seenHmacs.putIfAbsent(providedHmac, now);
+        if (previous != null && (now - previous) <= REPLAY_TTL_MILLIS) {
+            logger.warning("Rejected replayed perform.login HMAC for " + playerName);
             return false;
         }
         return true;
