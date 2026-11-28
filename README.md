@@ -41,6 +41,16 @@
 
 ---
 
+## New Features & Performance Optimizations
+
+- **IP Registration-Limit Whitelist (`#3205`)** — Configure `settings.restrictions.maxRegPerIpWhitelist` with exact IPs or prefix wildcards (`192.168.*`) to exempt trusted networks from `maxRegPerIp` while skipping unnecessary DB queries.
+- **Pre-Hash Brute-Force Progressive Rate Limiter** (`LoginRateLimiter`) — Lock-free, memory-bounded per-IP/user cooldown (`1.5s -> 3s -> 6s -> 15s`) that rejects credential-stuffing bursts in **O(1)** before burning CPU on BCrypt/Argon2 hashing.
+- **Backend Pre-Login Command Tree Lockdown** (`PaperCommandLockdownListener`) — Strips all non-allowed commands from the client's Brigadier tree (`PlayerCommandSendEvent`) on Paper & Folia until login, then restores them immediately via `player.updateCommands()`.
+- **Proxy Pre-Login Command Flood Protection** — Automatically disconnects abusive pre-login command-spamming bots on Velocity & BungeeCord (`>= 8` blocked commands in 5s) before they can stress backend threads.
+- **Zero-Allocation Hot-Path `PlayerCache`** — Fast ASCII lowercasing avoids heap allocations on every `PlayerMoveEvent` and packet check for already-lowercase usernames.
+
+---
+
 ## Modules Included
 
 | Module | Target Platform |

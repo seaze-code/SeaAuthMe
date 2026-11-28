@@ -67,6 +67,7 @@ public final class BungeeProxyBridge implements Listener {
     private BungeeProxyConfiguration configuration;
     private final BungeeAuthenticationStore authenticationStore;
     private final Map<String, AtomicInteger> pendingAutoLogins = new ConcurrentHashMap<>();
+    private final Map<UUID, long[]> preLoginCommandFlood = new ConcurrentHashMap<>();
     private final Set<String> notifiedAuthServers = ConcurrentHashMap.newKeySet();
     private volatile Set<String> premiumUsernames = ConcurrentHashMap.newKeySet();
     private List<String> premiumListBuffer = new ArrayList<>();
@@ -397,9 +398,10 @@ public final class BungeeProxyBridge implements Listener {
         }
         // Always block /server, /send, etc. before login to prevent proxy ForceOP bypasses
         if (configuration.isDangerousProxyCommand(event.getMessage())) {
-            logger.warning("Blocked pre-login proxy command '" + event.getMessage()
+            logger.warning("[SeaAuthMe Security] Blocked pre-login proxy command '" + event.getMessage()
                 + "' from unauthenticated player " + player.getName());
             event.setCancelled(true);
+            recordPreLoginCommandSpam(player);
             return;
         }
         if (!configuration.commandsRequireAuth() || player.getServer() == null
@@ -411,6 +413,22 @@ public final class BungeeProxyBridge implements Listener {
         }
 
         event.setCancelled(true);
+        recordPreLoginCommandSpam(player);
+    }
+
+    private void recordPreLoginCommandSpam(ProxiedPlayer player) {
+        long now = System.currentTimeMillis();
+        long[] state = preLoginCommandFlood.computeIfAbsent(player.getUniqueId(), k -> new long[]{now, 0L});
+        if (now - state[0] > 5_000L) {
+            state[0] = now;
+            state[1] = 1L;
+        } else if (++state[1] >= 8L) {
+            preLoginCommandFlood.remove(player.getUniqueId());
+            logger.warning("[SeaAuthMe Security] Disconnecting " + player.getName() + " for pre-login command flood");
+            TextComponent kick = new TextComponent("Too many commands before login.");
+            kick.setColor(ChatColor.RED);
+            player.disconnect(kick);
+        }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -470,6 +488,7 @@ public final class BungeeProxyBridge implements Listener {
         }
         cancelPendingLogin(normalizedName);
         authenticationStore.clear(event.getPlayer());
+        preLoginCommandFlood.remove(event.getPlayer().getUniqueId());
         premiumVerificationManager.clearVerifiedPremium(normalizedName);
     }
 

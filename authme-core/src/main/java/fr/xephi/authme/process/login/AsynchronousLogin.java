@@ -22,6 +22,7 @@ import fr.xephi.authme.permission.PlayerStatePermission;
 import fr.xephi.authme.platform.DialogAdapter;
 import fr.xephi.authme.process.AsynchronousProcess;
 import fr.xephi.authme.process.SyncProcessManager;
+import fr.xephi.authme.security.LoginRateLimiter;
 import fr.xephi.authme.security.PasswordSecurity;
 import fr.xephi.authme.service.BukkitService;
 import fr.xephi.authme.service.CommonService;
@@ -99,6 +100,8 @@ public class AsynchronousLogin implements AsynchronousProcess {
     @Inject
     private DialogStateService dialogStateService;
 
+    private final LoginRateLimiter loginRateLimiter = new LoginRateLimiter();
+
     AsynchronousLogin() {
     }
 
@@ -109,8 +112,15 @@ public class AsynchronousLogin implements AsynchronousProcess {
      * @param password the password to log in with
      */
     public void login(Player player, String password) {
+        String rateKey = PlayerUtils.getPlayerIp(player) + ":" + player.getName().toLowerCase(Locale.ROOT);
+        long cooldownMs = loginRateLimiter.getRemainingCooldownMs(rateKey);
+        if (cooldownMs > 0L) {
+            service.send(player, MessageKey.WRONG_PASSWORD);
+            return;
+        }
         PlayerAuth auth = getPlayerAuth(player);
         if (auth != null && checkPlayerInfo(player, auth, password)) {
+            loginRateLimiter.recordSuccess(rateKey);
             if (auth.getTotpKey() != null) {
                 LimboPlayer limbo = limboService.getLimboPlayer(player);
                 if (limbo == null) {
@@ -124,6 +134,8 @@ public class AsynchronousLogin implements AsynchronousProcess {
             } else {
                 performLogin(player, auth);
             }
+        } else if (auth != null) {
+            loginRateLimiter.recordFailure(rateKey);
         }
     }
 

@@ -72,6 +72,7 @@ final class VelocityProxyBridge {
     private VelocityProxyConfiguration configuration;
     private final VelocityAuthenticationStore authenticationStore;
     private final Map<String, AtomicInteger> pendingAutoLogins = new ConcurrentHashMap<>();
+    private final Map<UUID, long[]> preLoginCommandFlood = new ConcurrentHashMap<>();
     private final Set<String> notifiedAuthServers = ConcurrentHashMap.newKeySet();
     private volatile Set<String> premiumUsernames = ConcurrentHashMap.newKeySet();
     private List<String> premiumListBuffer = new ArrayList<>();
@@ -523,9 +524,10 @@ final class VelocityProxyBridge {
         // Always block dangerous proxy-switching commands (/server, /send, etc.) before login
         // to prevent /server ForceOP bypasses even if authServers was misconfigured.
         if (configuration.isDangerousProxyCommand(event.getCommand())) {
-            logger.warn("Blocked pre-login proxy command '{}' from unauthenticated player {}",
+            logger.warn("[SeaAuthMe Security] Blocked pre-login proxy command '{}' from unauthenticated player {}",
                 event.getCommand(), player.getUsername());
             event.setResult(CommandExecuteEvent.CommandResult.denied());
+            recordPreLoginCommandSpam(player);
             return;
         }
         if (!configuration.commandsRequireAuth()) {
@@ -540,6 +542,20 @@ final class VelocityProxyBridge {
         }
         logger.debug("Blocking command '{}' from unauthenticated player {}", event.getCommand(), player.getUsername());
         event.setResult(CommandExecuteEvent.CommandResult.denied());
+        recordPreLoginCommandSpam(player);
+    }
+
+    private void recordPreLoginCommandSpam(Player player) {
+        long now = System.currentTimeMillis();
+        long[] state = preLoginCommandFlood.computeIfAbsent(player.getUniqueId(), k -> new long[]{now, 0L});
+        if (now - state[0] > 5_000L) {
+            state[0] = now;
+            state[1] = 1L;
+        } else if (++state[1] >= 8L) {
+            preLoginCommandFlood.remove(player.getUniqueId());
+            logger.warn("[SeaAuthMe Security] Disconnecting {} for pre-login command flood", player.getUsername());
+            player.disconnect(Component.text("Too many commands before login.", NamedTextColor.RED));
+        }
     }
 
     /**
@@ -585,6 +601,7 @@ final class VelocityProxyBridge {
             logger.debug("Clearing auth state for {} (player disconnected)", normalizedName);
         }
         authenticationStore.clear(event.getPlayer());
+        preLoginCommandFlood.remove(event.getPlayer().getUniqueId());
         premiumVerificationManager.clearVerifiedPremium(normalizedName);
     }
 

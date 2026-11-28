@@ -118,6 +118,7 @@ public class AsyncRegister implements AsynchronousProcess {
         String ip = PlayerUtils.getPlayerIp(player);
         if (maxRegPerIp > 0
             && !InternetProtocolUtils.isLoopbackAddress(ip)
+            && !isIpWhitelistedForRegistration(ip)
             && !service.hasPermission(player, ALLOW_MULTIPLE_ACCOUNTS)) {
             List<String> otherAccounts = database.getAllAuthsByIp(ip);
             if (otherAccounts.size() >= maxRegPerIp) {
@@ -127,5 +128,25 @@ public class AsyncRegister implements AsynchronousProcess {
             }
         }
         return true;
+    }
+
+    private boolean isIpWhitelistedForRegistration(String ip) {
+        if (ip == null || ip.isEmpty()) {
+            return false;
+        }
+        java.util.Set<String> whitelist = service.getProperty(RestrictionSettings.MAX_REGISTRATION_PER_IP_WHITELIST);
+        if (whitelist.isEmpty()) {
+            return false;
+        }
+        String normalizedIp = ip.toLowerCase(java.util.Locale.ROOT);
+        if (whitelist.contains(normalizedIp)) {
+            return true;
+        }
+        for (String entry : whitelist) {
+            if (entry.endsWith("*") && normalizedIp.startsWith(entry.substring(0, entry.length() - 1))) {
+                return true;
+            }
+        }
+        return false;
     }
 }

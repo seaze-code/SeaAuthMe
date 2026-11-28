@@ -35,6 +35,11 @@ public final class RestrictionSettings implements SettingsHolder {
     public static final Property<Integer> MAX_REGISTRATION_PER_IP =
         newProperty("settings.restrictions.maxRegPerIp", 1);
 
+    @Comment({
+        "Specific IPs (or prefix wildcards like '192.168.*') allowed to bypass maxRegPerIp (#3205)"})
+    public static final Property<Set<String>> MAX_REGISTRATION_PER_IP_WHITELIST =
+        newLowercaseStringSetProperty("settings.restrictions.maxRegPerIpWhitelist");
+
     @Comment("Minimum allowed username length")
     public static final Property<Integer> MIN_NICKNAME_LENGTH =
         newProperty("settings.restrictions.minNicknameLength", 3);

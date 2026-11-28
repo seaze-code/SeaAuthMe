@@ -1,12 +1,12 @@
 package fr.xephi.authme.data.auth;
 
-
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Used to manage player's Authenticated status
+ * Used to manage player's Authenticated status.
+ * Optimized with zero-allocation ASCII lowercasing on the hot path.
  */
 public class PlayerCache {
 
@@ -15,69 +15,49 @@ public class PlayerCache {
     PlayerCache() {
     }
 
-    /**
-     * Adds the given auth object to the player cache (for the name defined in the PlayerAuth).
-     *
-     * @param auth the player auth object to save
-     */
     public void updatePlayer(PlayerAuth auth) {
-        cache.put(auth.getNickname().toLowerCase(Locale.ROOT), auth);
+        cache.put(fastLower(auth.getNickname()), auth);
     }
 
-    /**
-     * Replaces the auth object of a player already in the cache, without adding a player who is not.
-     *
-     * @param auth the player auth object to save
-     */
     public void updatePlayerIfPresent(PlayerAuth auth) {
-        cache.computeIfPresent(auth.getNickname().toLowerCase(Locale.ROOT), (name, cachedAuth) -> auth);
+        cache.computeIfPresent(fastLower(auth.getNickname()), (name, cachedAuth) -> auth);
     }
 
-    /**
-     * Removes a player from the player cache.
-     *
-     * @param user name of the player to remove
-     */
     public void removePlayer(String user) {
-        cache.remove(user.toLowerCase(Locale.ROOT));
+        cache.remove(fastLower(user));
     }
 
-    /**
-     * Get whether a player is authenticated (i.e. whether he is present in the player cache).
-     *
-     * @param user player's name
-     *
-     * @return true if player is logged in, false otherwise.
-     */
     public boolean isAuthenticated(String user) {
-        return cache.containsKey(user.toLowerCase(Locale.ROOT));
+        return user != null && cache.containsKey(fastLower(user));
     }
 
-    /**
-     * Returns the PlayerAuth associated with the given user, if available.
-     *
-     * @param user name of the player
-     *
-     * @return the associated auth object, or null if not available
-     */
     public PlayerAuth getAuth(String user) {
-        return cache.get(user.toLowerCase(Locale.ROOT));
+        return user == null ? null : cache.get(fastLower(user));
     }
 
-    /**
-     * @return number of logged in players
-     */
     public int getLogged() {
         return cache.size();
     }
 
-    /**
-     * Returns the player cache data.
-     *
-     * @return all player auths inside the player cache
-     */
     public Map<String, PlayerAuth> getCache() {
         return this.cache;
     }
 
+    /**
+     * Fast ASCII lowercase that returns the original String with zero heap allocation
+     * whenever the username is already lowercase (eliminates GC pressure on Move/Packet hot paths).
+     */
+    private static String fastLower(String s) {
+        int len = s.length();
+        for (int i = 0; i < len; i++) {
+            char c = s.charAt(i);
+            if (c >= 'A' && c <= 'Z') {
+                return s.toLowerCase(Locale.ROOT);
+            }
+            if (c > 0x7F) {
+                return s.toLowerCase(Locale.ROOT);
+            }
+        }
+        return s;
+    }
 }
