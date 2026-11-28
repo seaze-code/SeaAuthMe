@@ -33,24 +33,25 @@ public class LoginHistoryCommand extends PlayerCommand {
             return;
         }
 
-        List<LoginHistoryService.Entry> entries = loginHistoryService.getHistory(player.getName());
-        if (entries.isEmpty()) {
-            player.sendMessage(ChatColor.GRAY + "No login history recorded yet.");
-            return;
-        }
+        loginHistoryService.getHistoryAsync(player, entries -> {
+            if (entries.isEmpty()) {
+                player.sendMessage(ChatColor.GRAY + "No login history recorded yet.");
+                return;
+            }
 
-        player.sendMessage(ChatColor.AQUA + "Recent logins (" + entries.size() + "):");
-        for (LoginHistoryService.Entry entry : entries) {
-            String status = entry.success()
-                ? ChatColor.GREEN + "OK"
-                : ChatColor.RED + "FAILED";
-            player.sendMessage(ChatColor.DARK_GRAY + "- "
-                + ChatColor.WHITE + entry.formattedTime()
-                + ChatColor.DARK_GRAY + " | "
-                + ChatColor.GRAY + entry.maskedIp()
-                + ChatColor.DARK_GRAY + " | "
-                + status);
-        }
-        player.sendMessage(ChatColor.DARK_GRAY + "Use /lh clear to wipe your history.");
+            player.sendMessage(ChatColor.AQUA + "Recent logins (" + entries.size() + "):");
+            for (LoginHistoryService.Entry entry : entries) {
+                String status = entry.success()
+                    ? ChatColor.GREEN + "OK"
+                    : ChatColor.RED + "FAILED";
+                player.sendMessage(ChatColor.DARK_GRAY + "- "
+                    + ChatColor.WHITE + entry.formattedTime()
+                    + ChatColor.DARK_GRAY + " | "
+                    + ChatColor.GRAY + entry.maskedIp()
+                    + ChatColor.DARK_GRAY + " | "
+                    + status);
+            }
+            player.sendMessage(ChatColor.DARK_GRAY + "Use /lh clear to wipe your history.");
+        });
     }
 }

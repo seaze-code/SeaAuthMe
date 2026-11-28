@@ -551,12 +551,22 @@ final class VelocityProxyBridge {
             return;
         }
         long now = System.currentTimeMillis();
-        long[] state = preLoginCommandFlood.computeIfAbsent(playerId, k -> new long[]{now, 0L});
-        if (now - state[0] > 5_000L) {
-            state[0] = now;
-            state[1] = 1L;
-        } else if (++state[1] >= 8L) {
-            preLoginCommandFlood.remove(playerId);
+        if (preLoginCommandFlood.size() >= 4096 && !preLoginCommandFlood.containsKey(playerId)) {
+            preLoginCommandFlood.entrySet().removeIf(e -> now - e.getValue()[0] > 5_000L);
+        }
+        boolean[] shouldKick = {false};
+        preLoginCommandFlood.compute(playerId, (id, existing) -> {
+            if (existing == null || now - existing[0] > 5_000L) {
+                return new long[]{now, 1L};
+            }
+            long nextCount = existing[1] + 1L;
+            if (nextCount >= 8L) {
+                shouldKick[0] = true;
+                return null;
+            }
+            return new long[]{existing[0], nextCount};
+        });
+        if (shouldKick[0]) {
             logger.warn("[SeaAuthMe Security] Disconnecting {} for pre-login command flood", player.getUsername());
             player.disconnect(Component.text("Too many commands before login.", NamedTextColor.RED));
         }

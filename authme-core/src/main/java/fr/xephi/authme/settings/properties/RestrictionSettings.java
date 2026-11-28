@@ -40,6 +40,20 @@ public final class RestrictionSettings implements SettingsHolder {
     public static final Property<Set<String>> MAX_REGISTRATION_PER_IP_WHITELIST =
         newLowercaseStringSetProperty("settings.restrictions.maxRegPerIpWhitelist");
 
+    @Comment({
+        "Automatically log in registered Floodgate/Bedrock players (#3112).",
+        "Requires BOTH a Floodgate zero-MSB UUID (00000000-0000-0000-...) AND matching bedrockPrefix."})
+    public static final Property<Boolean> BEDROCK_AUTO_LOGIN =
+        newProperty("settings.restrictions.bedrockAutoLogin", false);
+
+    @Comment("Username prefix used by Floodgate for Bedrock players (default '.')")
+    public static final Property<String> BEDROCK_PREFIX =
+        newProperty("settings.restrictions.bedrockPrefix", ".");
+
+    @Comment("Show login/register reminder in the player's ActionBar in addition to chat")
+    public static final Property<Boolean> ACTION_BAR_REMINDER =
+        newProperty("settings.restrictions.actionBarReminder", true);
+
     @Comment("Minimum allowed username length")
     public static final Property<Integer> MIN_NICKNAME_LENGTH =
         newProperty("settings.restrictions.minNicknameLength", 3);

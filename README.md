@@ -39,6 +39,8 @@ HikariCP `7.1.0`, SQLite `3.54.1.0`, MySQL `9.7.0`, MariaDB `3.5.10`, PostgreSQL
 
 ### Added Features & Optimizations
 - **Player Login History (`/loginhistory` / `/lh`):** Players can check their last 10 logins and failed attempts (with masked IPs for stream safety), wipe them with `/lh clear`, and get a chat warning when a login comes from a new IP.
+- **Bedrock / Floodgate Auto-Login (`#3112`):** Enable `settings.restrictions.bedrockAutoLogin` (with `bedrockPrefix`) to auto-login registered Bedrock players verified via Floodgate's zero-MSB UUID.
+- **ActionBar Login/Register Reminder:** Displays login/register prompts in the player's ActionBar (`settings.restrictions.actionBarReminder`) so reminders stay visible even when chat is busy.
 - **IP Registration-Limit Whitelist (`#3205`):** Set `settings.restrictions.maxRegPerIpWhitelist` (exact IPs or `192.168.*` wildcards) to bypass `maxRegPerIp`.
 - **Pre-hash login rate limiter:** Progressive cooldown (`1.5s` to `15s`) rejects rapid wrong-password bursts before hitting BCrypt/Argon2.
 - **Pre-login command lockdown on Paper/Folia:** Strips non-auth commands from `PlayerCommandSendEvent` until login, then refreshes with `player.updateCommands()`.

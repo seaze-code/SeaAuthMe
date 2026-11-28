@@ -17,18 +17,23 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
- * Tracks recent successful and failed logins per player (last 10 entries) with async file persistence.
+ * Tracks recent successful and failed logins per player (last 10 entries) with
+ * bounded in-memory caching and non-blocking async file persistence.
  */
 public class LoginHistoryService {
 
     private static final int MAX_ENTRIES = 10;
+    private static final int MAX_CACHE_PLAYERS = 2048;
+    private static final int EVICT_BATCH = 256;
     private static final DateTimeFormatter TIME_FMT =
         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
@@ -38,36 +43,42 @@ public class LoginHistoryService {
         }
     }
 
+    private static final class CachedHistory {
+        final Deque<Entry> entries;
+        volatile long lastAccessedMs;
+
+        CachedHistory(Deque<Entry> entries) {
+            this.entries = entries;
+            this.lastAccessedMs = System.currentTimeMillis();
+        }
+    }
+
     private final Path historyDir;
     private final BukkitService bukkitService;
-    private final Map<String, Deque<Entry>> cache = new ConcurrentHashMap<>();
+    private final Map<String, CachedHistory> cache = new ConcurrentHashMap<>();
 
     @Inject
     LoginHistoryService(@DataFolder File dataFolder, BukkitService bukkitService) {
-        this.historyDir = dataFolder.toPath().resolve("login-history");
+        this.historyDir = dataFolder.toPath().resolve("login-history").toAbsolutePath().normalize();
         this.bukkitService = bukkitService;
     }
 
-    /**
-     * Records a successful login and returns the previous masked IP if it differs from the current one,
-     * or {@code null} if this is the first login or the same IP.
-     */
     public String recordSuccess(Player player) {
         String key = normalize(player.getName());
         String masked = maskIp(PlayerUtils.getPlayerIp(player));
-        Deque<Entry> deque = getOrLoad(key);
+        CachedHistory cached = getOrLoad(key);
 
         String previousIp = null;
-        synchronized (deque) {
-            for (Entry e : deque) {
+        synchronized (cached.entries) {
+            for (Entry e : cached.entries) {
                 if (e.success()) {
                     previousIp = e.maskedIp();
                     break;
                 }
             }
-            addBounded(deque, new Entry(System.currentTimeMillis(), masked, true));
+            addBounded(cached.entries, new Entry(System.currentTimeMillis(), masked, true));
         }
-        saveAsync(key, deque);
+        saveAsync(key, cached.entries);
 
         if (previousIp != null && !previousIp.equals(masked)) {
             return previousIp;
@@ -78,18 +89,38 @@ public class LoginHistoryService {
     public void recordFailure(String playerName, String rawIp) {
         String key = normalize(playerName);
         String masked = maskIp(rawIp);
-        Deque<Entry> deque = getOrLoad(key);
-        synchronized (deque) {
-            addBounded(deque, new Entry(System.currentTimeMillis(), masked, false));
+        CachedHistory cached = getOrLoad(key);
+        synchronized (cached.entries) {
+            addBounded(cached.entries, new Entry(System.currentTimeMillis(), masked, false));
         }
-        saveAsync(key, deque);
+        saveAsync(key, cached.entries);
     }
 
-    public List<Entry> getHistory(String playerName) {
-        Deque<Entry> deque = getOrLoad(normalize(playerName));
-        synchronized (deque) {
-            return new ArrayList<>(deque);
+    /** Loads history off-thread and delivers the snapshot back on the player's owning thread. */
+    public void getHistoryAsync(Player player, Consumer<List<Entry>> callback) {
+        String key = normalize(player.getName());
+        CachedHistory existing = cache.get(key);
+        if (existing != null) {
+            existing.lastAccessedMs = System.currentTimeMillis();
+            List<Entry> snapshot;
+            synchronized (existing.entries) {
+                snapshot = new ArrayList<>(existing.entries);
+            }
+            callback.accept(snapshot);
+            return;
         }
+        bukkitService.runTaskAsynchronously(() -> {
+            CachedHistory loaded = getOrLoad(key);
+            List<Entry> snapshot;
+            synchronized (loaded.entries) {
+                snapshot = new ArrayList<>(loaded.entries);
+            }
+            bukkitService.scheduleSyncTaskFromOptionallyAsyncTask(player, () -> {
+                if (player.isOnline()) {
+                    callback.accept(snapshot);
+                }
+            });
+        });
     }
 
     public void clearHistory(String playerName) {
@@ -97,7 +128,10 @@ public class LoginHistoryService {
         cache.remove(key);
         bukkitService.runTaskAsynchronously(() -> {
             try {
-                Files.deleteIfExists(fileFor(key));
+                Path target = fileFor(key);
+                if (target != null) {
+                    Files.deleteIfExists(target);
+                }
             } catch (IOException ignored) {
             }
         });
@@ -118,14 +152,26 @@ public class LoginHistoryService {
         return ip;
     }
 
-    private Deque<Entry> getOrLoad(String key) {
-        return cache.computeIfAbsent(key, this::loadFromDisk);
+    private CachedHistory getOrLoad(String key) {
+        if (cache.size() >= MAX_CACHE_PLAYERS && !cache.containsKey(key)) {
+            evictOldest();
+        }
+        CachedHistory cached = cache.computeIfAbsent(key, k -> new CachedHistory(loadFromDisk(k)));
+        cached.lastAccessedMs = System.currentTimeMillis();
+        return cached;
+    }
+
+    private void evictOldest() {
+        cache.entrySet().stream()
+            .sorted(Comparator.comparingLong(e -> e.getValue().lastAccessedMs))
+            .limit(EVICT_BATCH)
+            .forEach(e -> cache.remove(e.getKey(), e.getValue()));
     }
 
     private Deque<Entry> loadFromDisk(String key) {
         Deque<Entry> deque = new ArrayDeque<>(MAX_ENTRIES);
         Path file = fileFor(key);
-        if (!Files.exists(file)) {
+        if (file == null || !Files.exists(file)) {
             return deque;
         }
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
@@ -149,9 +195,13 @@ public class LoginHistoryService {
             snapshot = new ArrayList<>(deque);
         }
         bukkitService.runTaskAsynchronously(() -> {
+            Path file = fileFor(key);
+            if (file == null) {
+                return;
+            }
             try {
                 Files.createDirectories(historyDir);
-                try (BufferedWriter writer = Files.newBufferedWriter(fileFor(key), StandardCharsets.UTF_8)) {
+                try (BufferedWriter writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
                     for (Entry e : snapshot) {
                         writer.write(e.timestampMs() + "|" + (e.success() ? "1" : "0") + "|" + e.maskedIp());
                         writer.newLine();
@@ -170,9 +220,12 @@ public class LoginHistoryService {
     }
 
     private Path fileFor(String key) {
-        // Safe filename (only alphanumeric + underscore)
         String safe = key.replaceAll("[^a-z0-9_]", "_");
-        return historyDir.resolve(safe + ".log");
+        if (safe.isEmpty()) {
+            return null;
+        }
+        Path resolved = historyDir.resolve(safe + ".log").normalize();
+        return resolved.startsWith(historyDir) ? resolved : null;
     }
 
     private static String normalize(String name) {

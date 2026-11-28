@@ -199,6 +199,16 @@ public class AsynchronousJoin implements AsynchronousProcess {
                 }
             }
 
+            // Bedrock / Floodgate auto-login (#3112): verifies BOTH Floodgate's zero-MSB UUID and configured prefix
+            if (canBypassWithBedrock(player)) {
+                if (bungeeSender.isEnabled()) {
+                    bukkitService.runTaskOptionallyAsync(() -> asynchronousLogin.forceLoginFromProxy(player));
+                } else {
+                    bukkitService.runTaskOptionallyAsync(() -> asynchronousLogin.forceLogin(player));
+                }
+                return;
+            }
+
             // Premium players are always verified by Mojang — skip the session mechanism entirely,
             // which would send a misleading SESSION_RECONNECTION message and run session commands.
             if (canBypassWithPremium(player)) {
@@ -427,6 +437,18 @@ public class AsynchronousJoin implements AsynchronousProcess {
             return false;
         }
         return true;
+    }
+
+    private boolean canBypassWithBedrock(Player player) {
+        if (!Boolean.TRUE.equals(service.getProperty(RestrictionSettings.BEDROCK_AUTO_LOGIN))) {
+            return false;
+        }
+        java.util.UUID uuid = player.getUniqueId();
+        if (uuid == null || uuid.getMostSignificantBits() != 0L) {
+            return false;
+        }
+        String prefix = service.getProperty(RestrictionSettings.BEDROCK_PREFIX);
+        return prefix == null || prefix.isEmpty() || player.getName().startsWith(prefix);
     }
 
     private boolean canBypassWithPremium(Player player) {

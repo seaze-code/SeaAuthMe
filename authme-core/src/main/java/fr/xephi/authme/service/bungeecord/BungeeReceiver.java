@@ -244,13 +244,20 @@ public class BungeeReceiver implements PluginMessageListener, SettingsDependent 
             logger.warning("Rejected perform.login for " + playerName + ": invalid HMAC");
             return false;
         }
-        // Single-use HMAC replay protection within the validity window
+        // Atomic single-use HMAC replay protection within the validity window
         long now = System.currentTimeMillis();
         if (seenHmacs.size() > 2048) {
             seenHmacs.entrySet().removeIf(e -> now - e.getValue() > REPLAY_TTL_MILLIS);
         }
-        Long previous = seenHmacs.putIfAbsent(providedHmac, now);
-        if (previous != null && (now - previous) <= REPLAY_TTL_MILLIS) {
+        boolean[] replayed = {false};
+        seenHmacs.compute(providedHmac, (k, previous) -> {
+            if (previous != null && (now - previous) <= REPLAY_TTL_MILLIS) {
+                replayed[0] = true;
+                return previous;
+            }
+            return now;
+        });
+        if (replayed[0]) {
             logger.warning("Rejected replayed perform.login HMAC for " + playerName);
             return false;
         }
