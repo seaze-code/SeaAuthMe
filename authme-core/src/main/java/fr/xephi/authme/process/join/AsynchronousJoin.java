@@ -452,7 +452,13 @@ public class AsynchronousJoin implements AsynchronousProcess {
         if (prefix != null && !prefix.isEmpty() && !name.startsWith(prefix)) {
             return false;
         }
-        return fr.xephi.authme.service.FloodgateBridge.isVerifiedFloodgatePlayer(uuid, name);
+        if (!fr.xephi.authme.service.FloodgateBridge.isVerifiedFloodgatePlayer(uuid, name)) {
+            return false;
+        }
+        // Bind auto-login strictly to the registered Floodgate UUID (XUID) so a different Xbox account
+        // claiming the same Gamertag (e.g. via Gamertag rename or ViaFabricPlus) cannot hijack the account.
+        PlayerAuth auth = database.getAuth(name.toLowerCase(Locale.ROOT));
+        return auth != null && auth.getUuid() != null && auth.getUuid().equals(uuid);
     }
 
     private boolean canBypassWithPremium(Player player) {
