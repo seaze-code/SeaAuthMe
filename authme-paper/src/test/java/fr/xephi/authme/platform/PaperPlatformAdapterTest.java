@@ -71,6 +71,7 @@ public class PaperPlatformAdapterTest {
             EntityListener.class,
             ServerListener.class,
             PaperChatListener.class,
+            fr.xephi.authme.listener.PaperCommandLockdownListener.class,
             PaperDialogFlowListener.class,
             PaperProxyAutoLoginListener.class,
             PaperPlayerSpawnLocationListener.class,

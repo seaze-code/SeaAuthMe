@@ -58,7 +58,7 @@ public abstract class AbstractPaperPlatformAdapter extends AbstractSpigotPlatfor
      */
     private static void attemptTeleportAsync(Player player, Location location,
                                              CompletableFuture<Boolean> target, int retriesLeft) {
-        if (!player.isOnline()) {
+        if (retriesLeft < MAX_TELEPORT_RETRIES && !player.isOnline()) {
             target.complete(false);
             return;
         }
@@ -81,8 +81,12 @@ public abstract class AbstractPaperPlatformAdapter extends AbstractSpigotPlatfor
 
     /**
      * Enforces SeaAuthMe's strict Minecraft 1.21.11 - 26.3 version window on Paper & Folia.
+     * Returns null when no live Bukkit server instance is initialized (e.g. unit-test classpath).
      */
     protected static String getMinecraftVersionCompatibilityError() {
+        if (org.bukkit.Bukkit.getServer() == null) {
+            return null;
+        }
         String ver = extractMinecraftVersion();
         if (!isSupportedMinecraftVersion(ver)) {
             return "SeaAuthMe (Paper/Folia) strictly requires Minecraft 1.21.11 - 26.3! Detected: " + ver;

@@ -84,6 +84,7 @@ public class FoliaPlatformAdapterTest {
             EntityListener.class,
             ServerListener.class,
             FoliaChatListener.class,
+            fr.xephi.authme.listener.PaperCommandLockdownListener.class,
             PaperDialogFlowListener.class,
             PaperProxyAutoLoginListener.class,
             FoliaPlayerSpawnLocationListener.class,
