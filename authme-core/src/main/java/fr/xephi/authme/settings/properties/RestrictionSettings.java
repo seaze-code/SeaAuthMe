@@ -42,7 +42,8 @@ public final class RestrictionSettings implements SettingsHolder {
 
     @Comment({
         "Automatically log in registered Floodgate/Bedrock players (#3112).",
-        "Requires BOTH a Floodgate zero-MSB UUID (00000000-0000-0000-...) AND matching bedrockPrefix."})
+        "Verifies players directly via FloodgateApi (fails closed if absent)",
+        "and blocks non-Floodgate Java clients from using bedrockPrefix."})
     public static final Property<Boolean> BEDROCK_AUTO_LOGIN =
         newProperty("settings.restrictions.bedrockAutoLogin", false);
 

@@ -163,6 +163,7 @@ public class PlayerListener implements Listener {
 
         // Slow, blocking checks
         try {
+            onJoinVerifier.checkBedrockPrefixSpoof(name, event.getUniqueId());
             final PlayerAuth auth = dataSource.getAuth(name);
             final boolean isAuthAvailable = auth != null;
             teleportationService.preloadAuthStatus(name, isAuthAvailable);

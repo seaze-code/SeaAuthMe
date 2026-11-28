@@ -11,6 +11,7 @@ import fr.xephi.authme.permission.PermissionsManager;
 import fr.xephi.authme.permission.PlayerStatePermission;
 import fr.xephi.authme.service.AntiBotService;
 import fr.xephi.authme.service.BukkitService;
+import fr.xephi.authme.service.FloodgateBridge;
 import fr.xephi.authme.service.ValidationService;
 import fr.xephi.authme.settings.Settings;
 import fr.xephi.authme.settings.properties.ProtectionSettings;
@@ -27,6 +28,7 @@ import javax.inject.Inject;
 import java.net.InetAddress;
 import java.util.Collection;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
@@ -138,6 +140,31 @@ public class OnJoinVerifier implements Reloadable {
         }
         if (!nicknamePattern.matcher(name).matches()) {
             throw new FailedVerificationException(MessageKey.INVALID_NAME_CHARACTERS, nicknamePattern.pattern());
+        }
+    }
+
+    /**
+     * Prevents Java clients (including modified clients) from spoofing the configured Bedrock prefix
+     * (e.g. {@code "."}) to impersonate Bedrock players when {@link RestrictionSettings#BEDROCK_AUTO_LOGIN}
+     * is enabled.
+     *
+     * @param name the joining player's username
+     * @param uuid the joining player's UUID
+     * @throws FailedVerificationException if a non-Floodgate client uses the Bedrock prefix
+     */
+    public void checkBedrockPrefixSpoof(String name, UUID uuid) throws FailedVerificationException {
+        if (!Boolean.TRUE.equals(settings.getProperty(RestrictionSettings.BEDROCK_AUTO_LOGIN))) {
+            return;
+        }
+        String prefix = settings.getProperty(RestrictionSettings.BEDROCK_PREFIX);
+        if (prefix == null || prefix.isEmpty() || !name.startsWith(prefix)) {
+            return;
+        }
+        if (!FloodgateBridge.isVerifiedFloodgatePlayer(uuid, name)) {
+            logger.warning("Blocked non-Floodgate player '" + name + "' attempting to join with Bedrock prefix '"
+                + prefix + "'");
+            String pattern = nicknamePattern != null ? nicknamePattern.pattern() : prefix;
+            throw new FailedVerificationException(MessageKey.INVALID_NAME_CHARACTERS, pattern);
         }
     }
 

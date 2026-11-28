@@ -552,6 +552,41 @@ class OnJoinVerifierTest {
         verify(bukkitService).runOnGlobalRegion(any(Runnable.class));
     }
 
+    @Test
+    void shouldBlockJavaPlayerSpoofingBedrockPrefix() {
+        // given
+        given(settings.getProperty(RestrictionSettings.BEDROCK_AUTO_LOGIN)).willReturn(true);
+        given(settings.getProperty(RestrictionSettings.BEDROCK_PREFIX)).willReturn(".");
+        java.util.UUID javaUuid = java.util.UUID.randomUUID();
+        fr.xephi.authme.service.FloodgateBridge.setTestVerifier((uuid, name) -> false);
+
+        try {
+            // when / then
+            FailedVerificationException ex = assertThrows(FailedVerificationException.class,
+                () -> onJoinVerifier.checkBedrockPrefixSpoof(".Steve", javaUuid));
+            assertThat(ex.getReason(), equalTo(MessageKey.INVALID_NAME_CHARACTERS));
+        } finally {
+            fr.xephi.authme.service.FloodgateBridge.setTestVerifier(null);
+        }
+    }
+
+    @Test
+    void shouldAllowVerifiedFloodgatePlayerWithBedrockPrefix() throws FailedVerificationException {
+        // given
+        given(settings.getProperty(RestrictionSettings.BEDROCK_AUTO_LOGIN)).willReturn(true);
+        given(settings.getProperty(RestrictionSettings.BEDROCK_PREFIX)).willReturn(".");
+        java.util.UUID bedrockUuid = new java.util.UUID(0L, 42L);
+        fr.xephi.authme.service.FloodgateBridge.setTestVerifier((uuid, name) ->
+            bedrockUuid.equals(uuid) && ".Steve".equals(name));
+
+        try {
+            // when / then (should not throw)
+            onJoinVerifier.checkBedrockPrefixSpoof(".Steve", bedrockUuid);
+        } finally {
+            fr.xephi.authme.service.FloodgateBridge.setTestVerifier(null);
+        }
+    }
+
     private static InetAddress createInetAddress(String ip) {
         try {
             return InetAddress.getByName(ip);

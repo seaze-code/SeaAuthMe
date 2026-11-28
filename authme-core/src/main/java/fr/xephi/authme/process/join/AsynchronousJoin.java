@@ -443,12 +443,16 @@ public class AsynchronousJoin implements AsynchronousProcess {
         if (!Boolean.TRUE.equals(service.getProperty(RestrictionSettings.BEDROCK_AUTO_LOGIN))) {
             return false;
         }
-        java.util.UUID uuid = player.getUniqueId();
-        if (uuid == null || uuid.getMostSignificantBits() != 0L) {
+        UUID uuid = player.getUniqueId();
+        String name = player.getName();
+        if (uuid == null || name == null) {
             return false;
         }
         String prefix = service.getProperty(RestrictionSettings.BEDROCK_PREFIX);
-        return prefix == null || prefix.isEmpty() || player.getName().startsWith(prefix);
+        if (prefix != null && !prefix.isEmpty() && !name.startsWith(prefix)) {
+            return false;
+        }
+        return fr.xephi.authme.service.FloodgateBridge.isVerifiedFloodgatePlayer(uuid, name);
     }
 
     private boolean canBypassWithPremium(Player player) {
